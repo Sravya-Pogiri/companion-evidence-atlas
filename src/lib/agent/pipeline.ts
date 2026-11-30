@@ -194,7 +194,7 @@ export async function handleMessage(
   }
 
   // Anything else is a question about the case. Pending proposals wait; a question doesn't cancel one.
-  if (llm.ask && message.text.trim()) {
+  if (llm.ask && message.text.trim() && !GREETING.test(t)) {
     try {
       return say(state, { text: await llm.ask(message.text.trim(), who) });
     } catch (e) {
@@ -213,6 +213,10 @@ export async function handleMessage(
     text: `Send me evidence, or a short note with a time like "dashcam shows the signal at 0:55", and I'll suggest where it goes on the timeline. You can also ask "What's missing?" or "What changed since yesterday?"`,
   });
 }
+
+/** "Hi", "thanks", "test": not a question about the case, so they get the help text. */
+const GREETING =
+  /^(?:hi+|hello+|hey+|yo|hiya|good (?:morning|afternoon|evening)|thanks?(?: you)?|thx|ok(?:ay)?|test(?:ing)?)$/;
 
 const CONFIRM = /^(?:y|yes|yep|yeah|confirm(?:ed)?(?: it)?|please confirm)$/;
 const DISMISS = /^(?:n|no|nope|dismiss(?:ed)?(?: it)?|please dismiss)$/;

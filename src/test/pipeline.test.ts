@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   handleMessage,
   hasConclusion,
@@ -369,6 +369,15 @@ describe("text notes as evidence", () => {
       flag: "conflict",
     });
     expect(r.replies[0]?.text).toBe("Added to the case record.");
+  });
+
+  it("answers a greeting with the help text, not a case-file lookup", async () => {
+    const ask = vi.fn(async () => "should not be called");
+    for (const t of ["Hi", "hello", "Thanks!", "test"]) {
+      const r = await send(seed(), t, llm({ ask }));
+      expect(r.replies[0]?.text).toContain("Send me evidence");
+    }
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it("does not treat short texts or questions as notes", async () => {

@@ -58,6 +58,8 @@ export class PhotonChannel implements ChannelAdapter {
   private readonly contexts = new Map<string, ReplyContext>();
   /** Numbers already told they are not on the team. They get that once, then silence. */
   private readonly strangers = new Set<string>();
+  /** Ids of messages already handled, from either the webhook or the poller. */
+  private readonly handled = new Set<string>();
   private readonly batcher: Batcher<InboundMessage>;
   private readonly inflight = new Set<Promise<void>>();
   /** While a batch is being answered, its replies collect here and go out as one text. */
@@ -84,6 +86,15 @@ export class PhotonChannel implements ChannelAdapter {
     const parsed = parseInboundEvent(event);
     if (!parsed.ok) return { skipped: parsed.reason };
     const { message, context } = parsed;
+
+    // The webhook and the poller can both deliver the same text. Handle each message once.
+    const messageId = context?.parentMessageId;
+    if (messageId) {
+      if (this.handled.has(messageId)) return { skipped: "duplicate" };
+      this.handled.add(messageId);
+      if (this.handled.size > 500)
+        this.handled.delete(this.handled.values().next().value as string);
+    }
 
     if (!isTeamMember(message.sender, this.options.team)) {
       await this.turnAway(message, context);

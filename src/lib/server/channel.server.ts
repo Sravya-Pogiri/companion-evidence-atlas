@@ -4,6 +4,8 @@
 //   CASELENS_CHANNEL=photon      iMessage through Photon. Needs PHOTON_API_KEY, PHOTON_PROJECT_ID
 //                                and PHOTON_WEBHOOK_SECRET. If any is missing it falls back to simulated.
 //   TEAM_NUMBERS                 who may text the line (phone numbers, comma separated). Empty lets nobody in.
+//   PHOTON_POLL_MS               optional: fetch new texts from Photon every N ms instead of (or as well as)
+//                                waiting for the webhook. Needs no tunnel. Try 3000.
 //   PHOTON_BATCH_MS              how long to wait for more messages before answering (default 5000).
 //
 // The state is in this server process's memory (kept across dev reloads). It is lost on restart,
@@ -13,6 +15,7 @@ import type { PipelineState } from "@/lib/agent/pipeline";
 import { connectAgent } from "@/lib/agent/runner";
 import { readAttachment } from "@/lib/agent/extract.server";
 import { parseTeamNumbers } from "@/lib/channel/allowlist";
+import { startPolling } from "@/lib/channel/photon-poll";
 import { PhotonChannel } from "@/lib/channel/photon.server";
 import type { Decisions } from "@/lib/deadlines";
 import { cachedCaseDeadline, loadCalendar } from "./calendar.server";
@@ -106,6 +109,20 @@ export function getPhotonRuntime(): PhotonRuntime | null {
     decisions: {},
     sent: new Set(),
   };
+  const pollMs = Number(process.env["PHOTON_POLL_MS"] ?? 0);
+  if (Number.isFinite(pollMs) && pollMs >= 1000) {
+    startPolling(
+      {
+        apiKey: process.env["PHOTON_API_KEY"]!,
+        projectId: process.env["PHOTON_PROJECT_ID"]!,
+        webhookSecret: process.env["PHOTON_WEBHOOK_SECRET"]!,
+        ...(process.env["PHOTON_API_URL"] ? { baseUrl: process.env["PHOTON_API_URL"] } : {}),
+      },
+      pollMs,
+      (event) => channel.handleInbound(event),
+    );
+    console.info(`photon: polling for new texts every ${pollMs} ms.`);
+  }
   void loadCalendar(); // warm the calendar so "What's due?" has an answer
   startReminderLoop(g.__caselensPhoton);
   return g.__caselensPhoton;

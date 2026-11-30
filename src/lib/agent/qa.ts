@@ -107,12 +107,17 @@ export async function answerQuestion(
         history,
         passages: passages.map(({ cite, text }) => ({ cite, text })),
       });
-      answer =
-        validateAnswer(
-          raw,
-          passages.map((p) => p.cite),
-        ) ?? extractiveAnswer(passages);
-    } catch {
+      const checked = validateAnswer(
+        raw,
+        passages.map((p) => p.cite),
+      );
+      if (checked === null) {
+        console.warn("qa: the model's answer broke a rule; quoting the files instead.");
+      }
+      answer = checked ?? extractiveAnswer(passages);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : "error";
+      console.warn(`qa: the model could not answer (${why}); quoting the files instead.`);
       answer = extractiveAnswer(passages);
     }
   }
